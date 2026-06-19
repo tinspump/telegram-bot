@@ -1,0 +1,55 @@
+import os
+import logging
+from aiogram import Bot, Dispatcher, types
+from aiogram.types import ParseMode
+import yt_dlp
+import asyncio
+
+# Токен бота
+TOKEN = "8851207233:AAFumf9IZR-BsqPWdUWUvt0Ixd5e4cCVrsU"
+
+# Настройка логов
+logging.basicConfig(level=logging.INFO)
+
+# Инициализация бота
+bot = Bot(token=TOKEN)
+dp = Dispatcher(bot)
+
+@dp.message_handler(commands=['start'])
+async def send_welcome(message: types.Message):
+    await message.reply("👋 Привет! Отправь мне ссылку на видео с YouTube, Instagram, Pinterest, VK или RuTube, и я скачаю его для тебя.")
+
+@dp.message_handler()
+async def download_video(message: types.Message):
+    url = message.text.strip()
+    await message.reply("⏳ Начинаю скачивание... Подожди немного.")
+    
+    try:
+        # Настройки для скачивания
+        ydl_opts = {
+            'outtmpl': 'downloads/%(title)s.%(ext)s',
+            'format': 'best[ext=mp4]/best',
+            'quiet': True,
+        }
+        
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            filename = ydl.prepare_filename(info)
+            
+            # Отправляем видео
+            with open(filename, 'rb') as video:
+                await message.reply_document(video)
+            
+            # Удаляем файл после отправки
+            os.remove(filename)
+            
+    except Exception as e:
+        await message.reply(f"❌ Ошибка: {str(e)[:100]}\nПопробуй другую ссылку.")
+
+if __name__ == '__main__':
+    # Создаём папку для скачанных видео
+    if not os.path.exists('downloads'):
+        os.makedirs('downloads')
+    
+    # Запускаем бота
+    asyncio.run(dp.start_polling())
